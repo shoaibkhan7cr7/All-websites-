@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#F6F3EB" />
+<title>Website URL Manager</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..700&family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --paper:#F6F3EB; --paper-2:#FBF9F2; --ink:#1B1813; --ink-2:#6E6656;
+    --line:rgba(27,24,19,.16); --line-soft:rgba(27,24,19,.09);
+    --accent:#C4401A; --accent-deep:#A03512; --mark:rgba(196,64,26,.16);
+  }
+  *{ box-sizing:border-box; margin:0; padding:0 }
+  [hidden]{ display:none !important }
+  html{ -webkit-text-size-adjust:100% }
+  body{ background:var(--paper); color:var(--ink);
+        font-family:'IBM Plex Mono','SFMono-Regular',Menlo,Consolas,monospace;
+        font-size:14px; line-height:1.55;
+        min-height:100vh; min-height:100dvh;
+        -webkit-tap-highlight-color:transparent }
+  body::after{ content:''; position:fixed; inset:0; pointer-events:none; z-index:120; opacity:.05;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E") }
+  ::selection{ background:var(--accent); color:var(--paper) }
+  button{ font:inherit; color:inherit; cursor:pointer; background:none; border:0; touch-action:manipulation }
+  a{ color:inherit; touch-action:manipulation }
+  :focus-visible{ outline:2px solid var(--accent); outline-offset:2px; border-radius:3px }
+  mark{ background:var(--mark); color:inherit; border-radius:2px; padding:0 1px }
+  code{ background:rgba(27,24,19,.07); padding:1px 5px; border-radius:4px; font-size:.92em }
+  .page{ max-width:860px; margin:0 auto; padding:clamp(28px,6vw,64px) clamp(16px,5vw,44px) 72px }
+
+  /* ---------- masthead ---------- */
+  .masthead{ display:flex; justify-content:space-between; align-items:flex-end; gap:28px }
+  .eyebrow{ display:flex; align-items:center; gap:10px; font-size:11px; font-weight:500;
+            letter-spacing:.22em; text-transform:uppercase; color:var(--ink-2) }
+  .eyebrow::before{ content:''; width:26px; height:2px; background:var(--accent) }
+  .title{ font-family:'Fraunces',Georgia,serif; font-weight:560;
+          font-size:clamp(2rem,7vw,3.55rem); line-height:1.04; letter-spacing:-.015em; margin-top:14px }
+  .title .dot{ color:var(--accent) }
+  .subtitle{ margin-top:14px; max-width:52ch; color:var(--ink-2); font-size:13px }
+  .count{ text-align:right; flex-shrink:0; padding-bottom:4px }
+  .count-num{ display:block; font-family:'Fraunces',Georgia,serif; font-weight:500;
+              font-size:clamp(3rem,7vw,4.4rem); line-height:.9; font-variant-numeric:tabular-nums }
+  .count-num.tick{ animation:tick .4s cubic-bezier(.2,.8,.2,1) }
+  @keyframes tick{ 0%{ transform:translateY(6px) scale(.96); opacity:.2 } 100%{ transform:none; opacity:1 } }
+  .count-label{ display:block; margin-top:8px; font-size:10.5px; letter-spacing:.2em;
+                text-transform:uppercase; color:var(--ink-2) }
+
+  /* ---------- add bar ---------- */
+  .add-bar{ margin-top:clamp(26px,5vw,40px); display:flex; align-items:center; gap:12px;
+            background:var(--paper-2); border:1px solid var(--line); border-radius:12px;
+            padding:14px 14px 12px 18px; transition:border-color .2s, box-shadow .25s }
+  .add-bar:focus-within{ border-color:var(--ink); box-shadow:5px 5px 0 rgba(27,24,19,.08) }
+  .add-input{ flex:1; min-width:0; background:none; border:0; outline:none;
+              border-bottom:1px dashed rgba(27,24,19,.28); padding:2px 2px 9px;
+              font-family:inherit; font-size:15px; color:var(--ink); transition:border-color .2s }
+  .add-input::placeholder{ color:var(--ink-2); opacity:.6 }
+  .add-input:focus{ border-bottom-color:var(--accent); border-bottom-style:solid }
+  .btn-primary{ display:inline-flex; align-items:center; gap:9px; background:var(--ink); color:var(--paper);
+                font-weight:500; font-size:13px; letter-spacing:.03em; padding:11px 18px; border-radius:9px;
+                transition:background .18s, transform .12s, opacity .2s; flex-shrink:0 }
+  .btn-primary:hover:not(:disabled){ background:var(--accent-deep) }
+  .btn-primary:active:not(:disabled){ transform:translateY(1px) }
+  .btn-primary:disabled{ opacity:.35; cursor:not-allowed }
+  .btn-primary svg{ width:15px; height:15px }
+  .form-status{ display:flex; align-items:center; gap:9px; min-height:30px; padding:2px 4px 0;
+                font-size:12px; color:var(--ink-2) }
+  .form-status svg{ width:14px; height:14px; flex-shrink:0 }
+  .form-status.bad{ color:var(--accent-deep) }
+  .form-status strong{ font-weight:600 }
+
+  /* ---------- favicons ---------- */
+  .fav{ display:inline-flex; width:20px; height:20px; align-items:center; justify-content:center; flex-shrink:0 }
+  .fav img{ width:18px; height:18px; border-radius:4px; object-fit:contain; display:block }
+  .fav-tile{ width:20px; height:20px; border-radius:5px; display:inline-flex; align-items:center;
+             justify-content:center; color:var(--paper); font-size:11px; font-weight:600 }
+
+  /* ---------- search (sticks to top while scrolling a long list) ---------- */
+  .search-row{ margin-top:18px; display:flex; align-items:center; gap:11px;
+               border-bottom:1px solid var(--line); padding:10px 2px 10px;
+               position:sticky; top:0; z-index:10; background:var(--paper);
+               transition:border-color .2s }
+  .search-row:focus-within{ border-bottom-color:var(--ink) }
+  .search-row > svg{ width:15px; height:15px; color:var(--ink-2); flex-shrink:0 }
+  .search-input{ flex:1; min-width:0; background:none; border:0; outline:none;
+                 font:inherit; font-size:13.5px; color:var(--ink) }
+  .search-input::placeholder{ color:var(--ink-2); opacity:.6 }
+  .result-info{ font-size:11px; letter-spacing:.05em; text-transform:uppercase;
+                color:var(--ink-2); white-space:nowrap }
+  .icon-btn.tiny{ width:24px; height:24px; border:0; border-radius:6px; color:var(--ink-2) }
+  .icon-btn.tiny:hover{ color:var(--ink); background:rgba(27,24,19,.07) }
+  .icon-btn.tiny svg{ width:13px; height:13px }
+
+  /* ---------- ledger rows ---------- */
+  .list{ list-style:none; margin-top:4px }
+  .row{ display:grid; grid-template-columns:34px 30px minmax(0,1fr) auto; gap:0 14px;
+        align-items:center; padding:16px 14px; border-radius:12px; transition:background .15s; cursor:pointer }
+  .row + .row{ border-top:1px solid var(--line-soft) }
+  .row:hover{ background:rgba(27,24,19,.045) }
+  .row:active{ background:rgba(27,24,19,.06) }
+  .row-no{ font-size:11.5px; color:var(--ink-2); font-variant-numeric:tabular-nums; transition:color .15s }
+  .row:hover .row-no{ color:var(--accent-deep) }
+  .row-fav{ display:flex; justify-content:center }
+  .row-main{ min-width:0 }
+  .row-top{ display:flex; align-items:baseline; gap:12px; flex-wrap:wrap }
+  .row-domain{ font-family:'Fraunces',Georgia,serif; font-weight:560; font-size:19px;
+               letter-spacing:-.01em; line-height:1.2; text-decoration:none; overflow-wrap:anywhere }
+  .row-domain:hover{ text-decoration:underline; text-decoration-color:var(--accent);
+                     text-decoration-thickness:1.5px; text-underline-offset:4px }
+  .row-date{ margin-left:auto; font-size:11px; color:var(--ink-2); white-space:nowrap }
+  .row-url{ display:block; margin-top:4px; font-size:12px; color:var(--ink-2); text-decoration:none;
+            white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+  .row-url:hover{ color:var(--ink); text-decoration:underline; text-underline-offset:3px }
+  .row-actions{ display:flex; gap:8px }
+  .icon-btn{ width:32px; height:32px; display:inline-flex; align-items:center; justify-content:center;
+             border:1px solid var(--line); border-radius:8px; color:var(--ink-2); background:transparent;
+             transition:color .15s, border-color .15s, background .15s, transform .12s; flex-shrink:0 }
+  .icon-btn svg{ width:15px; height:15px }
+  .icon-btn:hover{ color:var(--ink); border-color:rgba(27,24,19,.5) }
+  .icon-btn:active{ transform:translateY(1px) }
+  .act-open svg{ transition:transform .18s }
+  .act-open:hover{ color:var(--accent-deep); border-color:var(--accent-deep) }
+  .act-open:hover svg{ transform:translate(1.5px,-1.5px) }
+  .act-del:hover{ color:var(--accent-deep); border-color:var(--accent-deep); background:rgba(196,64,26,.07) }
+
+  /* row animations */
+  .row.enter{ animation:rowIn .45s cubic-bezier(.2,.8,.2,1) both }
+  @keyframes rowIn{ from{ opacity:0; transform:translateY(-8px) } to{ opacity:1; transform:none } }
+  .row.flash{ animation:flash 1.1s ease-out both }
+  @keyframes flash{ 0%{ background:var(--mark) } 100%{ background:transparent } }
+  .row.enter.flash{ animation:rowIn .45s cubic-bezier(.2,.8,.2,1) both, flash 1.1s ease-out both }
+  .row.collapsing{ transition:height .32s ease, padding .32s ease, opacity .28s ease;
+                   height:0 !important; padding-top:0; padding-bottom:0; opacity:0; overflow:hidden }
+
+  /* inline edit mode */
+  .row.editing, .row.editing:hover{ background:var(--paper-2); cursor:default }
+  .edit-field{ min-width:0 }
+  .edit-input{ width:100%; background:var(--paper); border:1px solid var(--line); border-radius:9px;
+               padding:9px 12px; font-family:inherit; font-size:13.5px; color:var(--ink); outline:none;
+               transition:border-color .15s }
+  .edit-input:focus{ border-color:var(--ink) }
+  .edit-status{ min-height:18px; margin-top:6px; font-size:11.5px; color:var(--accent-deep) }
+
+  /* ---------- empty states ---------- */
+  .empty{ margin-top:22px; border:1px dashed rgba(27,24,19,.3); border-radius:14px;
+          padding:clamp(36px,7vw,60px) 24px; text-align:center;
+          display:flex; flex-direction:column; align-items:center }
+  .empty-icon{ width:54px; height:54px; border:1px solid var(--line); border-radius:50%;
+               display:flex; align-items:center; justify-content:center; color:var(--ink-2) }
+  .empty-icon svg{ width:24px; height:24px }
+  .empty-title{ font-family:'Fraunces',Georgia,serif; font-style:italic; font-weight:500;
+                font-size:24px; margin-top:18px }
+  .empty-text{ margin-top:10px; max-width:46ch; color:var(--ink-2); font-size:12.5px; line-height:1.7 }
+  .empty-search{ margin-top:8px; padding:44px 16px; text-align:center; color:var(--ink-2); font-size:13px }
+  .linklike{ text-decoration:underline; text-underline-offset:3px; color:var(--accent-deep); font-size:inherit;
+             padding:6px 0 }
+  .linklike:hover{ color:var(--ink) }
+
+  /* ---------- footer ---------- */
+  .foot{ margin-top:56px; border-top:1px solid var(--line); padding-top:16px;
+         display:flex; justify-content:space-between; gap:14px; flex-wrap:wrap;
+         font-size:11px; color:var(--ink-2); letter-spacing:.03em }
+  kbd{ border:1px solid var(--line); border-bottom-width:2px; border-radius:4px;
+       padding:1px 6px; font-size:10px; font-family:inherit }
+
+  /* ---------- toast ---------- */
+  .toast{ position:fixed; left:50%; bottom:calc(24px + env(safe-area-inset-bottom)); z-index:90;
+          transform:translate(-50%,14px);
+          display:flex; align-items:center; gap:16px; max-width:min(92vw,500px);
+          background:var(--ink); color:var(--paper); padding:13px 18px; border-radius:11px;
+          font-size:12.5px; box-shadow:0 14px 34px rgba(27,24,19,.3);
+          opacity:0; pointer-events:none;
+          transition:transform .3s cubic-bezier(.2,.8,.2,1), opacity .3s }
+  .toast.show{ transform:translate(-50%,0); opacity:1; pointer-events:auto }
+  .toast-action{ color:#FFAB8F; font-size:11px; font-weight:600; letter-spacing:.12em;
+                 text-transform:uppercase; flex-shrink:0; padding:6px 0 }
+  .toast-action:hover{ text-decoration:underline; text-underline-offset:3px }
+
+  /* ================================================================
+     RESPONSIVE — TABLET / MOBILE
+     ================================================================ */
+
+  /* Touch devices: comfortably large tap targets (finger-sized) */
+  @media (pointer:coarse){
+    .icon-btn{ width:40px; height:40px; border-radius:10px }
+    .icon-btn svg{ width:17px; height:17px }
+    .icon-btn.tiny{ width:32px; height:32px }
+    .row{ padding:18px 12px }
+    .btn-primary{ padding:13px 20px }
+    .row-domain{ padding:4px 0 }
+    .row-url{ padding:4px 0 }
+  }
+
+  /* Tablets & small laptops */
+  @media (max-width:768px){
+    .page{ padding-bottom:64px }
+  }
+
+  /* Phones (landscape-ish and up to ~640px) */
+  @media (max-width:640px){
+    .masthead{ flex-direction:column; align-items:flex-start; gap:20px }
+    .count{ text-align:left; display:flex; align-items:baseline; gap:12px; padding:0 }
+    .count-num{ font-size:2.6rem }
+    .count-label{ margin-top:0 }
+    .subtitle{ font-size:12.5px }
+
+    /* fix: iOS zooms the whole page when an input's font < 16px */
+    .add-input, .search-input, .edit-input{ font-size:16px }
+
+    .row{ grid-template-columns:28px minmax(0,1fr) auto; padding:14px 10px; gap:0 11px }
+    .row-no{ display:none }
+    .row-domain{ font-size:17px }
+    .row-date{ font-size:10px }
+
+    /* keyboard shortcuts are meaningless on touch — hide the hint */
+    .foot span:last-child{ display:none }
+  }
+
+  /* Small phones */
+  @media (max-width:480px){
+    .page{ padding-left:14px; padding-right:14px }
+    .add-bar{ flex-wrap:wrap; padding:12px; gap:10px }
+    .add-input{ flex:1 1 100% }
+    .btn-primary{ flex:1; justify-content:center }
+    .result-info{ display:none }
+    .row-actions{ gap:6px }
+    .row-top{ gap:8px }
+  }
+
+  /* Very narrow phones (320px class) */
+  @media (max-width:360px){
+    .row{ grid-template-columns:24px minmax(0,1fr) auto; gap:0 8px; padding:13px 8px }
+    .icon-btn{ width:34px; height:34px }
+    .icon-btn svg{ width:15px; height:15px }
+    .row-date{ display:none }
+    .empty{ padding:32px 16px }
+  }
+
+  /* Toast spans edge-to-edge on small screens */
+  @media (max-width:520px){
+    .toast{ left:12px; right:12px; max-width:none; transform:translateY(14px) }
+    .toast.show{ transform:translateY(0) }
+  }
+
+  /* Landscape phones / short viewports */
+  @media (max-height:440px) and (orientation:landscape){
+    .page{ padding-top:20px }
+    .title{ font-size:1.7rem; margin-top:8px }
+    .subtitle{ display:none }
+    .add-bar{ margin-top:16px }
+    .count-num{ font-size:2rem }
+    .count-label{ display:none }
+  }
+
+  @media (prefers-reduced-motion:reduce){
+    *, *::before, *::after{ animation-duration:.001s !important; transition-duration:.001s !important }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="masthead">
+    <div>
+      <p class="eyebrow">Local bookmark ledger</p>
+      <h1 class="title">Website URL Manager<span class="dot">.</span></h1>
+      <p class="subtitle">Save, search, and revisit the sites you care about. Everything lives in this browser — nothing leaves your device.</p>
+    </div>
+    <div class="count">
+      <span class="count-num" id="countNum">00</span>
+      <span class="count-label">saved links</span>
+    </div>
+  </header>
+
+  <form class="add-bar" id="addForm" autocomplete="off" novalidate>
+    <input id="urlInput" class="add-input" type="text" inputmode="url" spellcheck="false"
+           placeholder="Type or paste a URL — e.g. example.com" aria-label="Website URL" />
+    <button id="addBtn" class="btn-primary" type="submit" disabled>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      <span>Add Website</span>
+    </button>
+  </form>
+  <div class="form-status" id="formStatus" aria-live="polite"></div>
+
+  <div class="search-row" id="searchRow" hidden>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+    <input id="searchInput" class="search-input" type="text" placeholder="Search your index…" aria-label="Search saved websites" />
+    <button id="searchClear" class="icon-btn tiny" type="button" hidden aria-label="Clear search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+    <span class="result-info" id="resultInfo"></span>
+  </div>
+
+  <ul class="list" id="list"></ul>
+
+  <div class="empty" id="emptyAll">
+    <span class="empty-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 1 0 20 14.5 14.5 0 0 1 0-20"/><path d="M2 12h20"/></svg>
+    </span>
+    <h2 class="empty-title">Nothing indexed yet.</h2>
+    <p class="empty-text">Paste a URL above — something like <code>example.com</code> — and it will be kept here, in this browser, even after you close the tab.</p>
+  </div>
+
+  <div class="empty-search" id="emptySearch" hidden>
+    <p>No matches for <mark id="emptyQ"></mark>. <button class="linklike" id="clearSearchBtn" type="button">Clear the search</button></p>
+  </div>
+
+  <footer class="foot">
+    <span>Saved in your browser’s localStorage — works offline</span>
+    <span>Press <kbd>/</kbd> to search · <kbd>Esc</kbd> clears</span>
+  </footer>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite">
+  <span id="toastMsg"></span>
+  <button id="toastAct" class="toast-action" type="button" hidden>Undo</button>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ================================================================
+     👉 STARTER LINKS — your 23 URLs, in your order (#1 shows first).
+     #4 from your list was a duplicate of #3, so it's saved once.
+     If you already opened an older version, your saved links are
+     kept and these merge in without duplicates.
+     ================================================================ */
+  const SEED_VERSION = 2; // bump when the list below changes
+  const STARTER_LINKS = [
+    /* 01 */ 'https://motionsites.ai/',
+    /* 02 */ 'https://www.skills.sh/',
+    /* 03 */ 'https://www.skillsdirectory.com/claude-skills',
+    /* 05 */ 'https://tbcpl.lol/#cat-apps',
+    /* 06 */ 'https://www.framer.com/community/experts/',
+    /* 07 */ 'https://freebuff.com/web',
+    /* 08 */ 'https://www.tasteskill.dev/docs',
+    /* 09 */ 'https://gsap.com/showcase/?page=4',
+    /* 10 */ 'https://refero.design/',
+    /* 11 */ 'https://www.buildpromptkit.com/',
+    /* 12 */ 'https://brandmotion.dev/',
+    /* 13 */ 'https://www.ocean.io/',
+    /* 14 */ 'https://dev.to/',
+    /* 15 */ 'https://aiwings.io/dashboard',
+    /* 16 */ 'https://componentry.dev/',
+    /* 17 */ 'https://bentogrids.com/',
+    /* 18 */ 'https://www.originkit.dev/',
+    /* 19 */ 'https://sceneai.art/',
+    /* 20 */ 'https://www.scrolltide.co/',
+    /* 21 */ 'https://www.aura.build/',
+    /* 22 */ 'https://webprompts.dev/',
+    /* 23 */ 'https://getdesign.md/',
+    /* 24 */ 'https://21st.dev/'
+  ];
+
+  /* ---------- helpers ---------- */
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+  const uid = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
+  const displayHost = h => String(h).replace(/^www\./, '');
+
+  const svg = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+  const I = {
+    check:   svg('<path d="M20 6 9 17l-5-5"/>'),
+    x:       svg('<path d="M18 6 6 18M6 6l12 12"/>'),
+    pencil:  svg('<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/>'),
+    trash:   svg('<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6M14 11v6"/>'),
+    arrowUR: svg('<path d="M7 7h10v10"/><path d="M7 17 17 7"/>')
+  };
+
+  /* ---------- state (localStorage-backed) ---------- */
+  const KEY = 'url-manager.entries.v1';
+  let links = load();
+  let query = '';
+  let editingId = null;
+
+  function load(){
+    try {
+      const arr = JSON.parse(localStorage.getItem(KEY) || '[]');
+      return Array.isArray(arr) ? arr.filter(l => l && l.id && l.url && l.host) : [];
+    } catch { return []; }
+  }
+  function persist(){ try { localStorage.setItem(KEY, JSON.stringify(links)); } catch {} }
+
+  /* ---------- URL parsing / validation ---------- */
+  function parseUrl(raw){
+    const t = String(raw || '').trim();
+    if(!t) return { ok:false, reason:'empty' };
+    let c = t;
+    if(!/^[a-zA-Z][a-zA-Z0-9+.\-]*:/.test(c)) c = 'https://' + c;
+    let u;
+    try { u = new URL(c); } catch { return { ok:false, reason:'invalid' }; }
+    if(u.protocol !== 'http:' && u.protocol !== 'https:') return { ok:false, reason:'scheme' };
+    const host = u.hostname;
+    if(!host || /\s/.test(host)) return { ok:false, reason:'invalid' };
+    const looksLikeHost = host.includes('.') || host === 'localhost'
+      || /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.endsWith(']');
+    if(!looksLikeHost) return { ok:false, reason:'host' };
+    return { ok:true, url:u.href, host, u, key: targetKey(u) };
+  }
+  function targetKey(u){
+    return u.hostname.replace(/^www\./,'').toLowerCase() + (u.pathname.replace(/\/+$/,'') || '/') + u.search;
+  }
+  const findDup = res => res.ok ? links.find(l => l.key === res.key) : null;
+
+  function timeAgo(ts){
+    const s = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+    if(s < 45) return 'just now';
+    const m = Math.round(s / 60); if(m < 60) return m + 'm ago';
+    const h = Math.round(m / 60); if(h < 24) return h + 'h ago';
+    const d = Math.round(h / 24); if(d < 7)  return d + 'd ago';
+    return new Date(ts).toLocaleDateString(undefined, { month:'short', day:'numeric' });
+  }
+
+  /* ---------- favicons with fallback chain ---------- */
+  const TILE_COLORS = ['#1B1813', '#A03512', '#2F5D46', '#7A5A18'];
+  function faviconEl(host){
+    const wrap = document.createElement('span');
+    wrap.className = 'fav';
+    const img = document.createElement('img');
+    img.alt = ''; img.loading = 'lazy'; img.width = 18; img.height = 18;
+    let step = 0;
+    img.onerror = () => {
+      step += 1;
+      if(step === 1){
+        img.src = 'https://www.google.com/s2/favicons?domain=' + encodeURIComponent(host) + '&sz=64';
+      } else {
+        let hsh = 0;
+        for(const ch of host) hsh = (hsh * 31 + ch.charCodeAt(0)) >>> 0;
+        const tile = document.createElement('span');
+        tile.className = 'fav-tile';
+        tile.style.background = TILE_COLORS[hsh % TILE_COLORS.length];
+        tile.textContent = (displayHost(host)[0] || '?').toUpperCase();
+        wrap.replaceChildren(tile);
+      }
+    };
+    img.src = 'https://icons.duckduckgo.com/ip3/' + host + '.ico';
+    wrap.appendChild(img);
+    return wrap;
+  }
+
+  function hl(raw, q){
+    if(!q) return esc(raw);
+    const i = raw.toLowerCase().indexOf(q.toLowerCase());
+    if(i < 0) return esc(raw);
+    return esc(raw.slice(0, i)) + '<mark>' + esc(raw.slice(i, i + q.length)) + '</mark>' + esc(raw.slice(i + q.length));
+  }
+
+  /* ---------- dom refs ---------- */
+  const listEl = $('#list'), form = $('#addForm'), input = $('#urlInput'), addBtn = $('#addBtn'),
+        formStatus = $('#formStatus'), searchRow = $('#searchRow'), searchInput = $('#searchInput'),
+        searchClear = $('#searchClear'), resultInfo = $('#resultInfo'), countNum = $('#countNum'),
+        emptyAll = $('#emptyAll'), emptySearch = $('#emptySearch'), emptyQ = $('#emptyQ'),
+        toastEl = $('#toast'), toastMsg = $('#toastMsg'), toastAct = $('#toastAct');
+
+  /* ---------- rendering ---------- */
+  function visibleLinks(){
+    const q = query.trim().toLowerCase();
+    if(!q) return links.slice();
+    return links.filter(l => l.host.toLowerCase().includes(q) || l.url.toLowerCase().includes(q));
+  }
+
+  function rowNode(link, idx){
+    const li = document.createElement('li');
+    li.className = 'row';
+    li.dataset.id = link.id;
+    const dh = displayHost(link.host);
+    const href = esc(link.url);
+    const q = query.trim();
+    li.innerHTML = `
+      <span class="row-no">${String(idx + 1).padStart(2, '0')}</span>
+      <span class="row-fav" data-fav></span>
+      <div class="row-main">
+        <div class="row-top">
+          <a class="row-domain" href="${href}" target="_blank" rel="noopener noreferrer">${hl(dh, q)}</a>
+          <span class="row-date" data-ts="${link.added}">added ${timeAgo(link.added)}</span>
+        </div>
+        <a class="row-url" href="${href}" target="_blank" rel="noopener noreferrer" title="${href}">${hl(link.url, q)}</a>
+      </div>
+      <div class="row-actions">
+        <a class="icon-btn act-open" href="${href}" target="_blank" rel="noopener noreferrer" title="Open in new tab" aria-label="Open ${esc(dh)} in a new tab">${I.arrowUR}</a>
+        <button class="icon-btn" type="button" data-action="edit" title="Edit" aria-label="Edit ${esc(dh)}">${I.pencil}</button>
+        <button class="icon-btn act-del" type="button" data-action="del" title="Delete" aria-label="Delete ${esc(dh)}">${I.trash}</button>
+      </div>`;
+    li.querySelector('[data-fav]').appendChild(faviconEl(link.host));
+    return li;
+  }
+
+  function renderAll(){
+    editingId = null;
+    const vis = visibleLinks();
+    listEl.replaceChildren();
+    vis.forEach((l, i) => listEl.appendChild(rowNode(l, i)));
+    syncEmpty(vis.length);
+    updateCount();
+    updateResultInfo(vis.length);
+  }
+
+  function syncEmpty(shown){
+    const has = links.length > 0;
+    searchRow.hidden = !has;
+    emptyAll.hidden = has;
+    emptySearch.hidden = !(has && shown === 0);
+    if(!emptySearch.hidden) emptyQ.textContent = query.trim();
+  }
+
+  function updateCount(){
+    const t = String(links.length).padStart(2, '0');
+    if(countNum.textContent !== t){
+      countNum.textContent = t;
+      countNum.classList.remove('tick');
+      void countNum.offsetWidth;
+      countNum.classList.add('tick');
+    }
+  }
+
+  function updateResultInfo(shown){
+    const n = links.length;
+    if(!query.trim()){
+      resultInfo.textContent = n === 0 ? '' : n + (n === 1 ? ' entry' : ' entries') + ' · newest first';
+    } else {
+      resultInfo.textContent = shown + ' of ' + n + ' shown';
+    }
+  }
+
+  function renderFormStatus(){
+    const res = parseUrl(input.value);
+    addBtn.disabled = !res.ok || !!findDup(res);
+    formStatus.classList.remove('bad');
+    if(input.value.trim() === ''){ formStatus.innerHTML = ''; return; }
+    if(!res.ok){
+      formStatus.classList.add('bad');
+      const msgs = {
+        invalid: 'That doesn’t look like a valid URL yet — try something like <code>example.com</code>.',
+        host:    'Almost — a URL needs a proper domain, like <code>example.com</code>.',
+        scheme:  'Only <code>http</code> and <code>https</code> links can be saved.'
+      };
+      formStatus.innerHTML = I.x + '<span>' + (msgs[res.reason] || msgs.invalid) + '</span>';
+      return;
+    }
+    const dup = findDup(res);
+    if(dup){
+      formStatus.classList.add('bad');
+      const no = links.indexOf(dup) + 1;
+      formStatus.innerHTML = I.x + '<span>Already saved — it’s entry No. ' + String(no).padStart(2, '0') + ' in your index.</span>';
+      return;
+    }
+    formStatus.innerHTML = '<span class="fav" data-fav-preview></span><span><strong>' + esc(displayHost(res.host)) + '</strong> looks good — ready to save.</span>';
+    formStatus.querySelector('[data-fav-preview]').appendChild(faviconEl(res.host));
+  }
+
+  /* ---------- add ---------- */
+  function addCurrent(){
+    const res = parseUrl(input.value);
+    if(!res.ok || findDup(res)){ renderFormStatus(); return; }
+    const link = { id: uid(), url: res.url, host: res.host, key: res.key, added: Date.now() };
+    links.unshift(link);
+    persist();
+
+    const q = query.trim().toLowerCase();
+    const matchesQ = !q || link.host.toLowerCase().includes(q) || link.url.toLowerCase().includes(q);
+    if(!matchesQ){
+      query = ''; searchInput.value = ''; searchClear.hidden = true;
+      renderAll();
+      if(listEl.firstElementChild) listEl.firstElementChild.classList.add('flash');
+    } else {
+      listEl.querySelectorAll('.row-no').forEach((el, i) => { el.textContent = String(i + 2).padStart(2, '0'); });
+      const node = rowNode(link, 0);
+      node.classList.add('enter', 'flash');
+      listEl.prepend(node);
+      const vis = visibleLinks();
+      syncEmpty(vis.length);
+      updateResultInfo(vis.length);
+    }
+    updateCount();
+    input.value = '';
+    renderFormStatus();
+    input.focus();
+  }
+
+  /* ---------- toast ---------- */
+  let toastTimer = null;
+  function toast(msg, action){
+    toastMsg.textContent = msg;
+    if(action){
+      toastAct.hidden = false;
+      toastAct.textContent = action.label;
+      toastAct.onclick = () => { hideToast(); action.run(); };
+    } else {
+      toastAct.hidden = true;
+      toastAct.onclick = null;
+    }
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(hideToast, action ? 6000 : 3800);
+  }
+  function hideToast(){ toastEl.classList.remove('show'); clearTimeout(toastTimer); }
+
+  const byId = id => listEl.querySelector('.row[data-id="' + CSS.escape(id) + '"]');
+
+  /* ---------- delete + undo ---------- */
+  function deleteLink(id){
+    const idx = links.findIndex(l => l.id === id);
+    if(idx < 0) return;
+    const link = links.splice(idx, 1)[0];
+    persist();
+    if(editingId === id) editingId = null;
+    const node = byId(id);
+    if(node){
+      node.style.height = node.offsetHeight + 'px';
+      node.style.overflow = 'hidden';
+      requestAnimationFrame(() => node.classList.add('collapsing'));
+      node.addEventListener('transitionend', () => node.remove(), { once:true });
+      setTimeout(() => node.remove(), 500);
+    }
+    updateCount();
+    const vis = visibleLinks();
+    syncEmpty(vis.length);
+    updateResultInfo(vis.length);
+    if(links.length === 0){ query = ''; searchInput.value = ''; searchClear.hidden = true; }
+    toast('Removed ' + displayHost(link.host) + ' from the index.', { label:'Undo', run:() => restore(link, idx) });
+  }
+
+  function restore(link, idx){
+    links.splice(Math.min(idx, links.length), 0, link);
+    persist();
+    renderAll();
+    const node = byId(link.id);
+    if(node) node.classList.add('flash');
+  }
+
+  /* ---------- inline edit ---------- */
+  function startEdit(id){
+    if(editingId && editingId !== id) cancelEdit();
+    if(editingId === id) return;
+    const link = links.find(l => l.id === id);
+    const li = byId(id);
+    if(!link || !li) return;
+    editingId = id;
+    const noEl = li.querySelector('.row-no');
+    const num = noEl ? noEl.textContent : '';
+    li.classList.add('editing');
+    li.innerHTML = `
+      <span class="row-no">${num}</span>
+      <span class="row-fav" data-fav></span>
+      <div class="edit-field">
+        <input class="edit-input" type="text" inputmode="url" spellcheck="false" autocomplete="off"
+               value="${esc(link.url)}" aria-label="Edit URL for ${esc(displayHost(link.host))}">
+        <div class="edit-status"></div>
+      </div>
+      <div class="row-actions">
+        <button class="icon-btn act-save" type="button" data-action="save" title="Save changes" aria-label="Save changes">${I.check}</button>
+        <button class="icon-btn" type="button" data-action="cancel" title="Cancel" aria-label="Cancel editing">${I.x}</button>
+      </div>`;
+    li.querySelector('[data-fav]').appendChild(faviconEl(link.host));
+    const inp = li.querySelector('.edit-input');
+    const statusEl = li.querySelector('.edit-status');
+    const saveBtn = li.querySelector('.act-save');
+    const validate = () => {
+      const res = parseUrl(inp.value);
+      const dup = res.ok ? links.find(l => l.key === res.key && l.id !== id) : null;
+      saveBtn.disabled = !res.ok || !!dup;
+      if(inp.value.trim() === ''){ statusEl.textContent = ''; return; }
+      if(!res.ok){ statusEl.textContent = res.reason === 'scheme' ? 'Only http and https links can be saved.' : 'That doesn’t look like a valid URL yet.'; return; }
+      statusEl.textContent = dup ? 'Another entry already points to this address.' : '';
+    };
+    inp.addEventListener('input', validate);
+    inp.addEventListener('keydown', e => {
+      if(e.key === 'Enter'){ e.preventDefault(); if(!saveBtn.disabled) saveEdit(id, inp.value); }
+      else if(e.key === 'Escape'){ e.preventDefault(); cancelEdit(); }
+    });
+    validate();
+    inp.focus();
+    inp.select();
+  }
+
+  function replaceRow(id, link){
+    const idx = Math.max(visibleLinks().findIndex(l => l.id === id), 0);
+    const fresh = rowNode(link, idx);
+    fresh.classList.add('flash');
+    const old = byId(id);
+    if(old) old.replaceWith(fresh);
+  }
+
+  function saveEdit(id, value){
+    const link = links.find(l => l.id === id);
+    if(!link) return;
+    const res = parseUrl(value);
+    const dup = res.ok ? links.find(l => l.key === res.key && l.id !== id) : null;
+    if(!res.ok || dup) return;
+    Object.assign(link, { url: res.url, host: res.host, key: res.key });
+    persist();
+    editingId = null;
+    replaceRow(id, link);
+  }
+
+  function cancelEdit(){
+    if(!editingId) return;
+    const id = editingId;
+    editingId = null;
+    const link = links.find(l => l.id === id);
+    if(link) replaceRow(id, link);
+    else renderAll();
+  }
+
+  /* ---------- events ---------- */
+  form.addEventListener('submit', e => { e.preventDefault(); addCurrent(); });
+  input.addEventListener('input', renderFormStatus);
+  input.addEventListener('keydown', e => {
+    if(e.key === 'Enter'){ e.preventDefault(); addCurrent(); }
+    else if(e.key === 'Escape'){ input.value = ''; renderFormStatus(); }
+  });
+
+  searchInput.addEventListener('input', () => {
+    query = searchInput.value;
+    searchClear.hidden = query.trim() === '';
+    renderAll();
+  });
+  searchInput.addEventListener('keydown', e => {
+    if(e.key === 'Escape' && searchInput.value){
+      searchInput.value = ''; query = ''; searchClear.hidden = true;
+      renderAll();
+    }
+  });
+  searchClear.addEventListener('click', () => {
+    searchInput.value = ''; query = ''; searchClear.hidden = true;
+    renderAll(); searchInput.focus();
+  });
+  $('#clearSearchBtn').addEventListener('click', () => {
+    searchInput.value = ''; query = ''; searchClear.hidden = true;
+    renderAll();
+  });
+
+  listEl.addEventListener('click', e => {
+    const row = e.target.closest('.row');
+    if(!row) return;
+    const id = row.dataset.id;
+    const actionEl = e.target.closest('[data-action]');
+    if(actionEl){
+      const a = actionEl.dataset.action;
+      if(a === 'edit') startEdit(id);
+      else if(a === 'del') deleteLink(id);
+      else if(a === 'save'){ const inp = row.querySelector('.edit-input'); saveEdit(id, inp ? inp.value : ''); }
+      else if(a === 'cancel') cancelEdit();
+      return;
+    }
+    if(e.target.closest('a')) return;
+    if(editingId){
+      if(editingId === id) return;
+      cancelEdit();
+    }
+    const link = links.find(l => l.id === id);
+    if(link) window.open(link.url, '_blank', 'noopener');
+  });
+
+  document.addEventListener('keydown', e => {
+    if(e.key !== '/') return;
+    const t = document.activeElement;
+    if(t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+    if(searchRow.hidden) return;
+    e.preventDefault();
+    searchInput.focus();
+  });
+
+  setInterval(() => {
+    document.querySelectorAll('[data-ts]').forEach(el => { el.textContent = 'added ' + timeAgo(+el.dataset.ts); });
+  }, 45000);
+
+  /* ---------- init: merge STARTER_LINKS into storage (versioned) ---------- */
+  function seedStarter(){
+    if(!STARTER_LINKS.length) return;
+    let seededVer = 0;
+    try { seededVer = parseInt(localStorage.getItem(KEY + '.seedver') || '0', 10) || 0; } catch {}
+    if(seededVer >= SEED_VERSION) return;
+    [...STARTER_LINKS].reverse().forEach(s => {
+      const res = parseUrl(s);
+      if(res.ok && !links.some(l => l.key === res.key)){
+        links.unshift({ id: uid(), url: res.url, host: res.host, key: res.key, added: Date.now() });
+      }
+    });
+    persist();
+    try { localStorage.setItem(KEY + '.seedver', String(SEED_VERSION)); } catch {}
+  }
+  seedStarter();
+  renderAll();
+  renderFormStatus();
+})();
+</script>
+</body>
+</html>
