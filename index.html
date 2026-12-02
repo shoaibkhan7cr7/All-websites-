@@ -59,6 +59,7 @@
               font-family:inherit; font-size:15px; color:var(--ink); transition:border-color .2s }
   .add-input::placeholder{ color:var(--ink-2); opacity:.6 }
   .add-input:focus{ border-bottom-color:var(--accent); border-bottom-style:solid }
+  .tag-input{ flex:.72 }
   .btn-primary{ display:inline-flex; align-items:center; gap:9px; background:var(--ink); color:var(--paper);
                 font-weight:500; font-size:13px; letter-spacing:.03em; padding:11px 18px; border-radius:9px;
                 transition:background .18s, transform .12s, opacity .2s; flex-shrink:0 }
@@ -88,6 +89,10 @@
   .search-input{ flex:1; min-width:0; background:none; border:0; outline:none;
                  font:inherit; font-size:13.5px; color:var(--ink) }
   .search-input::placeholder{ color:var(--ink-2); opacity:.6 }
+  .tag-filter{ max-width:150px; background:transparent; border:0; border-left:1px solid var(--line);
+                padding:4px 8px 4px 12px; font:inherit; font-size:11px; color:var(--ink-2);
+                outline:none; cursor:pointer }
+  .tag-filter:focus-visible{ outline:2px solid var(--accent); outline-offset:2px }
   .result-info{ font-size:11px; letter-spacing:.05em; text-transform:uppercase;
                 color:var(--ink-2); white-space:nowrap }
   .icon-btn.tiny{ width:24px; height:24px; border:0; border-radius:6px; color:var(--ink-2) }
@@ -114,6 +119,11 @@
   .row-url{ display:block; margin-top:4px; font-size:12px; color:var(--ink-2); text-decoration:none;
             white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
   .row-url:hover{ color:var(--ink); text-decoration:underline; text-underline-offset:3px }
+  .row-tags{ display:flex; flex-wrap:wrap; gap:5px; margin-top:8px }
+  .tag-chip{ display:inline-flex; align-items:center; border:1px solid var(--line); border-radius:999px;
+              padding:2px 7px; color:var(--ink-2); font-size:10px; line-height:1.35;
+              letter-spacing:.04em; background:rgba(27,24,19,.025) }
+  .tag-chip mark{ padding:0 1px }
   .row-actions{ display:flex; gap:8px }
   .icon-btn{ width:32px; height:32px; display:inline-flex; align-items:center; justify-content:center;
              border:1px solid var(--line); border-radius:8px; color:var(--ink-2); background:transparent;
@@ -141,7 +151,10 @@
   .edit-input{ width:100%; background:var(--paper); border:1px solid var(--line); border-radius:9px;
                padding:9px 12px; font-family:inherit; font-size:13.5px; color:var(--ink); outline:none;
                transition:border-color .15s }
-  .edit-input:focus{ border-color:var(--ink) }
+  .edit-input:focus, .edit-tags:focus{ border-color:var(--ink) }
+  .edit-tags{ width:100%; margin-top:7px; background:var(--paper); border:1px solid var(--line); border-radius:9px;
+              padding:8px 12px; font-family:inherit; font-size:12px; color:var(--ink); outline:none;
+              transition:border-color .15s }
   .edit-status{ min-height:18px; margin-top:6px; font-size:11.5px; color:var(--accent-deep) }
 
   /* ---------- empty states ---------- */
@@ -224,6 +237,7 @@
     .page{ padding-left:14px; padding-right:14px }
     .add-bar{ flex-wrap:wrap; padding:12px; gap:10px }
     .add-input{ flex:1 1 100% }
+    .tag-filter{ max-width:130px; padding-left:7px }
     .btn-primary{ flex:1; justify-content:center }
     .result-info{ display:none }
     .row-actions{ gap:6px }
@@ -278,6 +292,8 @@
   <form class="add-bar" id="addForm" autocomplete="off" novalidate>
     <input id="urlInput" class="add-input" type="text" inputmode="url" spellcheck="false"
            placeholder="Type or paste a URL — e.g. example.com" aria-label="Website URL" />
+    <input id="tagInput" class="add-input tag-input" type="text" spellcheck="false"
+           placeholder="Tags, comma-separated" aria-label="Website tags, comma-separated" />
     <button id="addBtn" class="btn-primary" type="submit" disabled>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
       <span>Add Website</span>
@@ -287,7 +303,10 @@
 
   <div class="search-row" id="searchRow" hidden>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-    <input id="searchInput" class="search-input" type="text" placeholder="Search your index…" aria-label="Search saved websites" />
+    <input id="searchInput" class="search-input" type="text" placeholder="Search sites or tags…" aria-label="Search saved websites and tags" />
+    <select id="tagFilter" class="tag-filter" aria-label="Filter saved websites by tag">
+      <option value="">All tags</option>
+    </select>
     <button id="searchClear" class="icon-btn tiny" type="button" hidden aria-label="Clear search">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
     </button>
@@ -376,12 +395,18 @@
   const KEY = 'url-manager.entries.v1';
   let links = load();
   let query = '';
+  let tagFilter = '';
   let editingId = null;
 
+  function normalizeTags(raw){
+    const values = Array.isArray(raw) ? raw : String(raw || '').split(',');
+    return [...new Set(values.map(t => String(t).trim().toLowerCase()).filter(Boolean))];
+  }
   function load(){
     try {
       const arr = JSON.parse(localStorage.getItem(KEY) || '[]');
-      return Array.isArray(arr) ? arr.filter(l => l && l.id && l.url && l.host) : [];
+      return Array.isArray(arr) ? arr.filter(l => l && l.id && l.url && l.host)
+        .map(l => ({ ...l, tags: normalizeTags(l.tags) })) : [];
     } catch { return []; }
   }
   function persist(){ try { localStorage.setItem(KEY, JSON.stringify(links)); } catch {} }
@@ -451,8 +476,8 @@
   }
 
   /* ---------- dom refs ---------- */
-  const listEl = $('#list'), form = $('#addForm'), input = $('#urlInput'), addBtn = $('#addBtn'),
-        formStatus = $('#formStatus'), searchRow = $('#searchRow'), searchInput = $('#searchInput'),
+  const listEl = $('#list'), form = $('#addForm'), input = $('#urlInput'), tagInput = $('#tagInput'), addBtn = $('#addBtn'),
+        formStatus = $('#formStatus'), searchRow = $('#searchRow'), searchInput = $('#searchInput'), tagFilterEl = $('#tagFilter'),
         searchClear = $('#searchClear'), resultInfo = $('#resultInfo'), countNum = $('#countNum'),
         emptyAll = $('#emptyAll'), emptySearch = $('#emptySearch'), emptyQ = $('#emptyQ'),
         toastEl = $('#toast'), toastMsg = $('#toastMsg'), toastAct = $('#toastAct');
@@ -460,8 +485,20 @@
   /* ---------- rendering ---------- */
   function visibleLinks(){
     const q = query.trim().toLowerCase();
-    if(!q) return links.slice();
-    return links.filter(l => l.host.toLowerCase().includes(q) || l.url.toLowerCase().includes(q));
+    return links.filter(l => {
+      const tags = l.tags || [];
+      const matchesQuery = !q || l.host.toLowerCase().includes(q) || l.url.toLowerCase().includes(q)
+        || tags.some(t => t.includes(q));
+      return matchesQuery && (!tagFilter || tags.includes(tagFilter));
+    });
+  }
+
+  function syncTagFilter(){
+    const tags = [...new Set(links.flatMap(l => l.tags || []))].sort();
+    if(tagFilter && !tags.includes(tagFilter)) tagFilter = '';
+    tagFilterEl.replaceChildren(new Option('All tags', ''));
+    tags.forEach(tag => tagFilterEl.appendChild(new Option('#' + tag, tag)));
+    tagFilterEl.value = tagFilter;
   }
 
   function rowNode(link, idx){
@@ -480,6 +517,7 @@
           <span class="row-date" data-ts="${link.added}">added ${timeAgo(link.added)}</span>
         </div>
         <a class="row-url" href="${href}" target="_blank" rel="noopener noreferrer" title="${href}">${hl(link.url, q)}</a>
+        ${link.tags.length ? '<div class="row-tags" aria-label="Tags">' + link.tags.map(tag => '<span class="tag-chip">' + hl('#' + tag, q) + '</span>').join('') + '</div>' : ''}
       </div>
       <div class="row-actions">
         <a class="icon-btn act-open" href="${href}" target="_blank" rel="noopener noreferrer" title="Open in new tab" aria-label="Open ${esc(dh)} in a new tab">${I.arrowUR}</a>
@@ -492,6 +530,7 @@
 
   function renderAll(){
     editingId = null;
+    syncTagFilter();
     const vis = visibleLinks();
     listEl.replaceChildren();
     vis.forEach((l, i) => listEl.appendChild(rowNode(l, i)));
@@ -505,7 +544,7 @@
     searchRow.hidden = !has;
     emptyAll.hidden = has;
     emptySearch.hidden = !(has && shown === 0);
-    if(!emptySearch.hidden) emptyQ.textContent = query.trim();
+    if(!emptySearch.hidden) emptyQ.textContent = query.trim() || ('#' + tagFilter);
   }
 
   function updateCount(){
@@ -520,7 +559,7 @@
 
   function updateResultInfo(shown){
     const n = links.length;
-    if(!query.trim()){
+    if(!query.trim() && !tagFilter){
       resultInfo.textContent = n === 0 ? '' : n + (n === 1 ? ' entry' : ' entries') + ' · newest first';
     } else {
       resultInfo.textContent = shown + ' of ' + n + ' shown';
@@ -557,12 +596,13 @@
   function addCurrent(){
     const res = parseUrl(input.value);
     if(!res.ok || findDup(res)){ renderFormStatus(); return; }
-    const link = { id: uid(), url: res.url, host: res.host, key: res.key, added: Date.now() };
+    const link = { id: uid(), url: res.url, host: res.host, key: res.key, tags: normalizeTags(tagInput.value), added: Date.now() };
     links.unshift(link);
     persist();
 
     const q = query.trim().toLowerCase();
-    const matchesQ = !q || link.host.toLowerCase().includes(q) || link.url.toLowerCase().includes(q);
+    const matchesQ = (!q || link.host.toLowerCase().includes(q) || link.url.toLowerCase().includes(q)
+      || link.tags.some(t => t.includes(q))) && (!tagFilter || link.tags.includes(tagFilter));
     if(!matchesQ){
       query = ''; searchInput.value = ''; searchClear.hidden = true;
       renderAll();
@@ -578,6 +618,7 @@
     }
     updateCount();
     input.value = '';
+    tagInput.value = '';
     renderFormStatus();
     toast('Saved ' + displayHost(link.host) + ' to your index.');
     input.focus();
@@ -622,7 +663,8 @@
     const vis = visibleLinks();
     syncEmpty(vis.length);
     updateResultInfo(vis.length);
-    if(links.length === 0){ query = ''; searchInput.value = ''; searchClear.hidden = true; }
+    if(links.length === 0){ query = ''; searchInput.value = ''; searchClear.hidden = true; tagFilter = ''; }
+    syncTagFilter();
     toast('Removed ' + displayHost(link.host) + ' from the index.', { label:'Undo', run:() => restore(link, idx) });
   }
 
@@ -651,6 +693,8 @@
       <div class="edit-field">
         <input class="edit-input" type="text" inputmode="url" spellcheck="false" autocomplete="off"
                value="${esc(link.url)}" aria-label="Edit URL for ${esc(displayHost(link.host))}">
+        <input class="edit-tags" type="text" spellcheck="false" autocomplete="off"
+               value="${esc(link.tags.join(', '))}" placeholder="Tags, comma-separated" aria-label="Edit tags for ${esc(displayHost(link.host))}">
         <div class="edit-status"></div>
       </div>
       <div class="row-actions">
@@ -659,6 +703,7 @@
       </div>`;
     li.querySelector('[data-fav]').appendChild(faviconEl(link.host));
     const inp = li.querySelector('.edit-input');
+    const tagsInp = li.querySelector('.edit-tags');
     const statusEl = li.querySelector('.edit-status');
     const saveBtn = li.querySelector('.act-save');
     const validate = () => {
@@ -670,10 +715,10 @@
       statusEl.textContent = dup ? 'Another entry already points to this address.' : '';
     };
     inp.addEventListener('input', validate);
-    inp.addEventListener('keydown', e => {
-      if(e.key === 'Enter'){ e.preventDefault(); if(!saveBtn.disabled) saveEdit(id, inp.value); }
+    [inp, tagsInp].forEach(field => field.addEventListener('keydown', e => {
+      if(e.key === 'Enter'){ e.preventDefault(); if(!saveBtn.disabled) saveEdit(id, inp.value, tagsInp.value); }
       else if(e.key === 'Escape'){ e.preventDefault(); cancelEdit(); }
-    });
+    }));
     validate();
     inp.focus();
     inp.select();
@@ -687,13 +732,13 @@
     if(old) old.replaceWith(fresh);
   }
 
-  function saveEdit(id, value){
+  function saveEdit(id, value, rawTags = ''){
     const link = links.find(l => l.id === id);
     if(!link) return;
     const res = parseUrl(value);
     const dup = res.ok ? links.find(l => l.key === res.key && l.id !== id) : null;
     if(!res.ok || dup) return;
-    Object.assign(link, { url: res.url, host: res.host, key: res.key });
+    Object.assign(link, { url: res.url, host: res.host, key: res.key, tags: normalizeTags(rawTags) });
     persist();
     editingId = null;
     replaceRow(id, link);
@@ -721,6 +766,11 @@
     searchClear.hidden = query.trim() === '';
     renderAll();
   });
+  tagFilterEl.addEventListener('change', () => {
+    tagFilter = tagFilterEl.value;
+    renderAll();
+  });
+
   searchInput.addEventListener('keydown', e => {
     if(e.key === 'Escape' && searchInput.value){
       searchInput.value = ''; query = ''; searchClear.hidden = true;
@@ -745,7 +795,11 @@
       const a = actionEl.dataset.action;
       if(a === 'edit') startEdit(id);
       else if(a === 'del') deleteLink(id);
-      else if(a === 'save'){ const inp = row.querySelector('.edit-input'); saveEdit(id, inp ? inp.value : ''); }
+      else if(a === 'save'){
+        const inp = row.querySelector('.edit-input');
+        const tagsInp = row.querySelector('.edit-tags');
+        saveEdit(id, inp ? inp.value : '', tagsInp ? tagsInp.value : '');
+      }
       else if(a === 'cancel') cancelEdit();
       return;
     }
@@ -780,7 +834,7 @@
     [...STARTER_LINKS].reverse().forEach(s => {
       const res = parseUrl(s);
       if(res.ok && !links.some(l => l.key === res.key)){
-        links.unshift({ id: uid(), url: res.url, host: res.host, key: res.key, added: Date.now() });
+        links.unshift({ id: uid(), url: res.url, host: res.host, key: res.key, tags: [], added: Date.now() });
       }
     });
     persist();
